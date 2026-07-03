@@ -1,0 +1,19 @@
+{
+  "_instructions": "Edit these values manually whenever new data is released. 'updated' should be the date you last verified the figure (YYYY-MM-DD). The report flags any entry whose 'updated' date is more than 'max_age_days' old as STALE.",
+  "max_age_days": 45,
+  "india": {
+    "repo_rate": {"value": "5.25%", "updated": "2026-06-06", "note": "RBI MPC held repo rate, neutral stance"},
+    "cpi_yoy": {"value": "4.0%", "updated": "2026-06-12", "note": "CPI inflation YoY, May 2026"},
+    "wpi_yoy": {"value": "2.1%", "updated": "2026-06-15", "note": "WPI inflation YoY, May 2026"},
+    "gdp_growth_yoy": {"value": "6.9%", "updated": "2026-06-06", "note": "FY27 GDP growth estimate (RBI)"},
+    "next_rbi_meeting": "2026-08-05"
+  },
+  "us": {
+    "fed_funds_rate": {"value": "3.50-3.75%", "updated": "2026-06-17", "note": "FOMC held rates"},
+    "cpi_yoy": {"value": "4.2%", "updated": "2026-06-11", "note": "CPI YoY, May 2026"},
+    "core_cpi_yoy": {"value": "2.9%", "updated": "2026-06-11", "note": "Core CPI YoY, May 2026"},
+    "ppi_yoy": {"value": "6.5%", "updated": "2026-06-11", "note": "PPI final demand YoY, May 2026"},
+    "gdp_growth": {"value": "2.3%", "updated": "2026-06-01", "note": "2026 projected GDP growth"},
+    "next_fomc_meeting": "2026-07-28"
+  }
+}

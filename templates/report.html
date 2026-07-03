@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Bias Report — {{ report.generated_date }}</title>
+<style>
+  :root {
+    --green: #1a7f37; --red: #cf222e; --amber: #9a6700; --gray: #6e7781;
+    --border: #d0d7de; --bg-soft: #f6f8fa;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Arial, sans-serif; margin: 0; padding: 24px; background: #fff; color: #1f2328; }
+  .container { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .subtitle { color: var(--gray); font-size: 13px; margin-bottom: 20px; }
+  .banner { border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 14px; }
+  .banner.ok { background: #ecfdf3; border-color: #abefc6; color: var(--green); }
+  .banner.warn { background: #fff8c5; border-color: #d4a72c; color: var(--amber); }
+  .section-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #57606a; margin: 28px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .card { border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .card .label { font-size: 12px; color: var(--gray); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 4px; }
+  .card .price { font-size: 26px; font-weight: 700; }
+  .card .asof { font-size: 11px; color: var(--gray); margin-top: 4px; }
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+  .flat { color: var(--gray); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--gray); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+  .table-card { border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+  .table-card h3 { margin: 0 0 4px; font-size: 14px; }
+  .pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); margin-left: 6px; }
+  .pill.stale { background: #ffebe9; border-color: #ffc1bc; color: var(--red); }
+  .pill.fresh { background: #ecfdf3; border-color: #abefc6; color: var(--green); }
+  .macro-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .macro-row { display: flex; justify-content: space-between; border-bottom: 1px solid var(--border); padding: 6px 0; font-size: 13px; }
+  .macro-row .val { font-weight: 600; }
+  .note { font-size: 12px; color: var(--gray); margin-top: 8px; }
+  .placeholder { border: 1px dashed var(--border); border-radius: 8px; padding: 16px; color: var(--gray); font-size: 13px; background: var(--bg-soft); }
+  .footer { margin-top: 32px; font-size: 12px; color: var(--gray); border-top: 1px solid var(--border); padding-top: 12px; }
+  a { color: #0969da; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>Daily Market Bias Report</h1>
+  <div class="subtitle">
+    Generated {{ report.generated_at }}
+    &middot; <a href="{{ url_for('generate') }}">Regenerate</a>
+    &middot; <a href="{{ url_for('history') }}">Report history</a>
+  </div>
+
+  {# ---------------- Freshness banner ---------------- #}
+  {% if report.freshness.ok %}
+    <div class="banner ok">✅ All {{ report.instruments|length }} instruments have fresh data (checked {{ report.freshness.checked_at }}).</div>
+  {% else %}
+    <div class="banner warn">
+      ⚠️ Data freshness issues ({{ report.freshness.stale_count }}):
+      <ul style="margin: 6px 0 0 18px;">
+        {% for issue in report.freshness.issues %}
+          <li>{{ issue.label }} — {{ issue.reason }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  {# ---------------- Volatility ---------------- #}
+  <div class="section-title">Volatility</div>
+  <div class="grid">
+    {% for key in ['india_vix', 'us_vix'] %}
+      {% set inst = report.instruments[key] %}
+      <div class="card">
+        <div class="label">{{ inst.label }}</div>
+        {% if inst.price is not none %}
+          <div class="price">{{ "%.2f"|format(inst.price) }}</div>
+          {% set ch = inst.changes['1d'] %}
+          {% if ch %}
+            <div class="{{ 'up' if ch.abs_change > 0 else ('down' if ch.abs_change < 0 else 'flat') }}">
+              {{ "%+.2f"|format(ch.abs_change) }} ({{ "%+.2f"|format(ch.pct_change) }}%) 1D
+            </div>
+          {% endif %}
+          <div class="asof">As of {{ inst.as_of }}</div>
+        {% else %}
+          <div class="price flat">N/A</div>
+          <div class="asof">{{ inst.error }}</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+  {# ---------------- India indices multi-timeframe ---------------- #}
+  <div class="section-title">India Indices — Multi-Timeframe</div>
+  {% for key in ['nifty50', 'sensex'] %}
+    {% set inst = report.instruments[key] %}
+    <div class="table-card">
+      <h3>{{ inst.label }}
+        {% if inst.price is not none %}
+          &mdash; {{ "%.2f"|format(inst.price) }}
+        {% endif %}
+        <span class="pill {{ 'stale' if inst.error else 'fresh' }}">{{ inst.as_of or 'no data' }}</span>
+      </h3>
+      {% if inst.price is not none %}
+      <table>
+        <tr><th>Window</th><th>From Date</th><th>From Price</th><th>Change</th><th>%</th></tr>
+        {% for wkey in ['1d','5d','1mo','3mo','1y'] %}
+          {% set ch = inst.changes.get(wkey) %}
+          {% if ch %}
+          <tr>
+            <td>{{ ch.label }}</td>
+            <td>{{ ch.from_date }}</td>
+            <td>{{ "%.2f"|format(ch.from_price) }}</td>
+            <td class="{{ 'up' if ch.abs_change > 0 else ('down' if ch.abs_change < 0 else 'flat') }}">{{ "%+.2f"|format(ch.abs_change) }}</td>
+            <td class="{{ 'up' if ch.pct_change > 0 else ('down' if ch.pct_change < 0 else 'flat') }}">{{ "%+.2f"|format(ch.pct_change) }}%</td>
+          </tr>
+          {% else %}
+          <tr><td>{{ wkey }}</td><td colspan="4" class="flat">no comparison data</td></tr>
+          {% endif %}
+        {% endfor %}
+      </table>
+      {% else %}
+        <div class="note">{{ inst.error }}</div>
+      {% endif %}
+    </div>
+  {% endfor %}
+
+  {# ---------------- US indices multi-timeframe ---------------- #}
+  <div class="section-title">US Indices — Multi-Timeframe</div>
+  {% for key in ['sp500', 'nasdaq', 'dow'] %}
+    {% set inst = report.instruments[key] %}
+    <div class="table-card">
+      <h3>{{ inst.label }}
+        {% if inst.price is not none %}
+          &mdash; {{ "%.2f"|format(inst.price) }}
+        {% endif %}
+        <span class="pill {{ 'stale' if inst.error else 'fresh' }}">{{ inst.as_of or 'no data' }}</span>
+      </h3>
+      {% if inst.price is not none %}
+      <table>
+        <tr><th>Window</th><th>From Date</th><th>From Price</th><th>Change</th><th>%</th></tr>
+        {% for wkey in ['1d','5d','1mo','3mo','1y'] %}
+          {% set ch = inst.changes.get(wkey) %}
+          {% if ch %}
+          <tr>
+            <td>{{ ch.label }}</td>
+            <td>{{ ch.from_date }}</td>
+            <td>{{ "%.2f"|format(ch.from_price) }}</td>
+            <td class="{{ 'up' if ch.abs_change > 0 else ('down' if ch.abs_change < 0 else 'flat') }}">{{ "%+.2f"|format(ch.abs_change) }}</td>
+            <td class="{{ 'up' if ch.pct_change > 0 else ('down' if ch.pct_change < 0 else 'flat') }}">{{ "%+.2f"|format(ch.pct_change) }}%</td>
+          </tr>
+          {% else %}
+          <tr><td>{{ wkey }}</td><td colspan="4" class="flat">no comparison data</td></tr>
+          {% endif %}
+        {% endfor %}
+      </table>
+      {% else %}
+        <div class="note">{{ inst.error }}</div>
+      {% endif %}
+    </div>
+  {% endfor %}
+
+  {# ---------------- Commodities / FX / Rates ---------------- #}
+  <div class="section-title">Commodities, FX &amp; Rates</div>
+  <div class="grid">
+    {% for key in ['gold', 'silver', 'crude', 'usdinr', 'us10y'] %}
+      {% set inst = report.instruments[key] %}
+      <div class="card">
+        <div class="label">{{ inst.label }}</div>
+        {% if inst.price is not none %}
+          <div class="price">{{ "%.3f"|format(inst.price) }}</div>
+          {% set ch = inst.changes['1d'] %}
+          {% if ch %}
+            <div class="{{ 'up' if ch.abs_change > 0 else ('down' if ch.abs_change < 0 else 'flat') }}">
+              {{ "%+.3f"|format(ch.abs_change) }} ({{ "%+.2f"|format(ch.pct_change) }}%) 1D
+            </div>
+          {% endif %}
+          <div class="asof">As of {{ inst.as_of }}</div>
+        {% else %}
+          <div class="price flat">N/A</div>
+          <div class="asof">{{ inst.error }}</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+  {# ---------------- Comparison vs previous report ---------------- #}
+  <div class="section-title">Vs Previous Report</div>
+  {% if report.comparison.available %}
+    <div class="table-card">
+      <h3>Compared to {{ report.comparison.previous_date }}</h3>
+      <table>
+        <tr><th>Instrument</th><th>Previous</th><th>Current</th><th>Change</th><th>%</th></tr>
+        {% for key, inst in report.instruments.items() %}
+          {% set c = report.comparison.rows.get(key) %}
+          {% if c %}
+          <tr>
+            <td>{{ inst.label }}</td>
+            <td>{{ "%.3f"|format(c.previous_price) }} ({{ c.previous_as_of }})</td>
+            <td>{{ "%.3f"|format(c.current_price) }}</td>
+            <td class="{{ 'up' if c.abs_change > 0 else ('down' if c.abs_change < 0 else 'flat') }}">{{ "%+.3f"|format(c.abs_change) }}</td>
+            <td class="{{ 'up' if c.pct_change > 0 else ('down' if c.pct_change < 0 else 'flat') }}">{{ "%+.2f"|format(c.pct_change) }}%</td>
+          </tr>
+          {% endif %}
+        {% endfor %}
+      </table>
+    </div>
+  {% else %}
+    <div class="placeholder">No previous report saved yet — comparison will appear once a second day's report has been generated.</div>
+  {% endif %}
+
+  {# ---------------- Macro data ---------------- #}
+  <div class="section-title">Macro Data — India</div>
+  <div class="table-card">
+    {% for k, entry in report.macro.india.items() %}
+      {% if entry is mapping and 'value' in entry %}
+        <div class="macro-row">
+          <span>{{ k | replace('_',' ') | title }} <span class="note">{{ entry.note }}</span></span>
+          <span class="val">{{ entry.value }}
+            <span class="pill {{ 'stale' if entry.stale else 'fresh' }}">updated {{ entry.updated }}{% if entry.stale %} · STALE{% endif %}</span>
+          </span>
+        </div>
+      {% endif %}
+    {% endfor %}
+    <div class="note">Next RBI meeting: {{ report.macro.india.next_rbi_meeting }}</div>
+  </div>
+
+  <div class="section-title">Macro Data — US</div>
+  <div class="table-card">
+    {% for k, entry in report.macro.us.items() %}
+      {% if entry is mapping and 'value' in entry %}
+        <div class="macro-row">
+          <span>{{ k | replace('_',' ') | title }} <span class="note">{{ entry.note }}</span></span>
+          <span class="val">{{ entry.value }}
+            <span class="pill {{ 'stale' if entry.stale else 'fresh' }}">updated {{ entry.updated }}{% if entry.stale %} · STALE{% endif %}</span>
+          </span>
+        </div>
+      {% endif %}
+    {% endfor %}
+    <div class="note">Next FOMC meeting: {{ report.macro.us.next_fomc_meeting }}</div>
+  </div>
+  <div class="note">Macro figures are read from <code>config/macro_data.json</code> — edit that file when new CPI/PPI/GDP/rate data is released. Entries older than {{ report.macro.max_age_days }} days are flagged STALE.</div>
+
+  {# ---------------- Options placeholder ---------------- #}
+  <div class="section-title">Options Bias / Straddle / PCR (Not Connected)</div>
+  <div class="placeholder">
+    {{ report.options.note }}
+  </div>
+
+  <div class="footer">
+    Data: Yahoo Finance (yfinance) for prices, VIX, commodities, FX, yields. Macro figures are manually maintained in config/macro_data.json.
+    Not financial advice &mdash; informational only.
+  </div>
+
+</div>
+</body>
+</html>

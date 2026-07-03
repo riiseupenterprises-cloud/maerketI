@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Report History</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Arial, sans-serif; margin: 0; padding: 24px; }
+  .container { max-width: 600px; margin: 0 auto; }
+  li { margin-bottom: 6px; }
+  a { color: #0969da; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Report History</h1>
+  <p><a href="{{ url_for('index') }}">&larr; Back to latest report</a></p>
+  {% if history %}
+    <ul>
+      {% for d in history|reverse %}
+        <li><a href="{{ url_for('report_by_date', date_str=d) }}">{{ d }}</a></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No reports saved yet.</p>
+  {% endif %}
+</div>
+</body>
+</html>
